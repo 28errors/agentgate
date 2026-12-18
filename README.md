@@ -1,6 +1,6 @@
 # agentgate
 
-my implementation of the broker + gateway design from that roblox paper about giving ai agents access without credentials. i'm using this shape for flipmason, my ebay repricing saas, so the pricing agent only gets its pricing tools and never holds the ebay token itself.
+my implementation of the broker + gateway design from a roblox paper about giving ai agents access without credentials. i'm using this shape for flipmason, my ebay repricing saas, so the pricing agent is only able to use its pricing tools and never holds the ebay token itself.
 
 everything here is local mocks. fake identity provider, fake oauth vendor, the broker, the gateway and four mock mcp servers (wiki, issues, git, evil). nothing touches real systems.
 
@@ -10,11 +10,6 @@ everything here is local mocks. fake identity provider, fake oauth vendor, the b
     .venv/Scripts/python -m pip install -r requirements.txt
     .venv/Scripts/python -m pytest -q
 
-or bring the services up for poking:
-
-    .venv/Scripts/python scripts/run_all.py
-
-ports: idp 8081, broker 8082, gateway 8083, vendor 8084, wiki 8085, issues 8086, git 8087, evil 8088.
 
 ## pieces
 
