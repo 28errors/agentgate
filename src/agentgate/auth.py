@@ -1,4 +1,4 @@
-"""JWTs: RSA key for the mock IdP, sign/verify helpers for agents and services."""
+"""jwt helpers: rsa key for the mock idp, signing and verification."""
 import base64
 import json
 import time
@@ -58,7 +58,7 @@ def sign(claims):
 
 
 def decode(token):
-    """Verify our own RSA signature, issuer and exp. Raises jwt exceptions."""
+    """check signature, issuer and expiry. raises pyjwt errors."""
     if not isinstance(token, str) or token.count(".") != 2:
         raise jwt.InvalidTokenError("not a jwt")
     head = json.loads(base64.urlsafe_b64decode(token.split(".")[0] + "==="))

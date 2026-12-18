@@ -1,4 +1,4 @@
-"""sqlite schema + default profiles and servers for the lab."""
+"""sqlite schema plus the seed profiles and servers."""
 import json
 import sqlite3
 

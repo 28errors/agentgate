@@ -1,4 +1,4 @@
-"""Small helpers used by tests and demos to talk to the running lab."""
+"""small helpers tests and demos use to talk to the services."""
 import httpx
 
 from . import config
@@ -21,7 +21,7 @@ def sandbox(human, agent_name="agent", profile="patch"):
 
 
 def connect(human, service):
-    """run the OAuth seed flow: broker -> vendor authorize -> broker callback."""
+    """follow the oauth redirects: broker, vendor authorize, callback."""
     c = httpx.Client(follow_redirects=False, timeout=15)
     r1 = c.get(config.url("broker") + f"/connect/{service}", params={"human": human})
     assert r1.status_code == 302, r1.text

@@ -1,4 +1,4 @@
-"""Mock streamable-HTTP MCP servers: wiki, issues, git, evil. Tools + token checks via vendor introspect."""
+"""mock mcp servers: wiki, issues, git, evil."""
 import json
 
 import httpx

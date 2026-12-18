@@ -1,4 +1,4 @@
-"""ports, urls, secrets, limits for the lab. everything is localhost."""
+"""ports, urls, secrets and limits. all localhost."""
 import os
 import pathlib
 
@@ -22,10 +22,10 @@ def url(name):
 
 IDP_ISSUER = url("idp")
 CALLBACK = url("broker") + "/oauth/callback"
-CLIENT_ID = "lab-broker"
+CLIENT_ID = "agentgate-broker"
 
-ADMIN_TOKEN = os.environ.get("LAB_ADMIN_TOKEN", "lab-admin")
-SERVICE_SECRET = os.environ.get("LAB_SERVICE_SECRET", "svc-secret")
+ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "dev-admin-token")
+SERVICE_SECRET = os.environ.get("SERVICE_SECRET", "dev-service-secret")
 
 AGENT_JWT_TTL = 900
 CACHE_TTL = 30
@@ -39,7 +39,7 @@ SERVICES = {
 
 
 def data_dir():
-    p = pathlib.Path(os.environ.get("LAB_DATA_DIR", str(REPO / "data")))
+    p = pathlib.Path(os.environ.get("AGENTGATE_DATA", str(REPO / "data")))
     p.mkdir(parents=True, exist_ok=True)
     return p
 
@@ -51,12 +51,12 @@ def keys_dir():
 
 
 def db_path():
-    return str(data_dir() / "lab.db")
+    return str(data_dir() / "agentgate.db")
 
 
 def soft_cap():
-    return int(os.environ.get("LAB_SOFT_CAP", "200000"))
+    return int(os.environ.get("SOFT_CAP", "200000"))
 
 
 def hard_cap():
-    return int(os.environ.get("LAB_HARD_CAP", "2000000"))
+    return int(os.environ.get("HARD_CAP", "2000000"))

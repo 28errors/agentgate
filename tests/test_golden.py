@@ -4,7 +4,7 @@ import time
 import httpx
 import pytest
 
-from lab import auth, client, config, db
+from agentgate import auth, client, config, db
 
 
 def _jwt_of(started):
@@ -126,7 +126,7 @@ def test_revocation_cuts_exchange_and_gateway():
     assert client.exchange(jwt, "wiki").json()["status"] == "ok"
     bad = httpx.post(config.url("broker") + "/admin/revoke", json={"human_id": "golden_heidi"}, headers={"X-Admin-Token": "wrong"}, timeout=10)
     assert bad.status_code == 401
-    ok = httpx.post(config.url("broker") + "/admin/revoke", json={"human_id": "golden_heidi", "service": "wiki"}, headers={"X-Admin-Token": "lab-admin"}, timeout=10)
+    ok = httpx.post(config.url("broker") + "/admin/revoke", json={"human_id": "golden_heidi", "service": "wiki"}, headers={"X-Admin-Token": "dev-admin-token"}, timeout=10)
     assert ok.status_code == 200
     assert client.exchange(jwt, "wiki").json()["status"] == "needs_connection"
     r = client.call(jwt, "patch", "search", {"query": "x"}).json()["result"]

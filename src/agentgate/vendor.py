@@ -1,4 +1,4 @@
-"""Mock OAuth vendor + tiny APIs. one process, in-memory state."""
+"""mock oauth vendor and its small apis. state lives in memory."""
 import base64
 import hashlib
 import secrets
@@ -25,7 +25,7 @@ def base_state():
 
 
 STATE = base_state()
-app = FastAPI(title="lab vendor")
+app = FastAPI(title="vendor")
 
 
 def _pkce_ok(verifier, challenge):
@@ -113,7 +113,7 @@ async def token(request: Request):
             return _err(400, "invalid_grant")
         fam = STATE["families"].get(rec["family"], {})
         if not rec["active"] or fam.get("revoked"):
-            # replay of a rotated token kills the family
+            # old refresh token replayed: revoke the whole family
             fam["revoked"] = True
             for tok in STATE["tokens"].values():
                 if tok["family"] == rec["family"]:

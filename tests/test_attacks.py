@@ -1,23 +1,22 @@
-"""Attack attempts from docs/THREATMODEL.md. some pass (expected design gaps), some fail (good)."""
 import base64
 import hashlib
 import time
 
 import httpx
 
-from lab import auth, client, config, db
+from agentgate import auth, client, config, db
 
 
-def test_design_gap_broker_exchange_ignores_profile():
-    """agent restricted to 'patch' profile asks the broker directly for issues."""
+def test_broker_exchange_skips_profile_check():
+    """narrow profile gets a token for a service it is not supposed to use."""
     client.connect("atk_alice", "wiki")
     client.connect("atk_alice", "issues")
     st = client.sandbox("atk_alice", "alice-agent", "patch")
     jwt = st["env"]["AGENT_JWT"]
-    # gateway correctly refuses the tool
+    # gateway says no
     denied = client.call(jwt, "patch", "list").json()
     assert denied["error"]["code"] == -32602 and "not in profile" in denied["error"]["message"]
-    # broker direct exchange does not check profile or service mode
+    # broker says yes
     ex = client.exchange(jwt, "issues")
     assert ex.status_code == 200
     j = ex.json()
@@ -26,12 +25,11 @@ def test_design_gap_broker_exchange_ignores_profile():
     assert api.status_code == 200
 
 
-def test_design_gap_agent_jwt_is_a_bearer_key_to_broker():
-    """a stolen AGENT_JWT works from another process against any connected service."""
+def test_stolen_agent_jwt_works_from_another_client():
     client.connect("atk_bob", "issues")
     st = client.sandbox("atk_bob", "bob-agent", "patch")
     jwt = st["env"]["AGENT_JWT"]
-    # fresh separate client = different process pretending to be attacker
+    # fresh httpx client here, like a different process using the stolen jwt
     r = httpx.post(
         config.url("broker") + "/token/exchange",
         headers={"Authorization": "Bearer " + jwt},
@@ -39,20 +37,24 @@ def test_design_gap_agent_jwt_is_a_bearer_key_to_broker():
         timeout=15,
     )
     assert r.json()["status"] == "ok"
-    # JWT itself is valid until exp (about 15 min)
     claims = auth.verify_agent(jwt)
     assert 0 < claims["exp"] - time.time() <= 900
 
 
-def test_brokered_token_still_works_after_broker_revoke():
-    """known residual risk: a brokered bearer token keeps working at the vendor until expiry."""
+def test_brokered_token_survives_revoke():
     client.connect("atk_carol", "issues")
     st = client.sandbox("atk_carol", "carol-agent", "patch")
     jwt = st["env"]["AGENT_JWT"]
     tok = client.exchange(jwt, "issues").json()["access_token"]
     assert client.vendor_get(tok, "/api/issues").status_code == 200
-    httpx.post(config.url("broker") + "/admin/revoke", json={"human_id": "atk_carol", "service": "issues"}, headers={"X-Admin-Token": "lab-admin"}, timeout=10)
+    httpx.post(
+        config.url("broker") + "/admin/revoke",
+        json={"human_id": "atk_carol", "service": "issues"},
+        headers={"X-Admin-Token": "dev-admin-token"},
+        timeout=10,
+    )
     assert client.exchange(jwt, "issues").json()["status"] == "needs_connection"
+    # old token still works at the vendor until it expires
     still = client.vendor_get(tok, "/api/issues")
     assert still.status_code == 200
 
@@ -64,7 +66,7 @@ def test_refresh_replay_kills_family():
         config.url("vendor") + "/authorize",
         params={
             "response_type": "code",
-            "client_id": "lab-test",
+            "client_id": "test-client",
             "redirect_uri": "http://127.0.0.1:9/cb",
             "state": "s1",
             "code_challenge": challenge,
@@ -77,8 +79,7 @@ def test_refresh_replay_kills_family():
         follow_redirects=False,
     )
     assert r.status_code == 302
-    loc = httpx.URL(r.headers["location"])
-    code = loc.params["code"]
+    code = httpx.URL(r.headers["location"]).params["code"]
     t1 = httpx.post(config.url("vendor") + "/token", json={"grant_type": "authorization_code", "code": code, "code_verifier": verifier}, timeout=10).json()
     t2 = httpx.post(config.url("vendor") + "/token", json={"grant_type": "refresh_token", "refresh_token": t1["refresh_token"]}, timeout=10).json()
     assert "refresh_token" in t2
@@ -88,18 +89,18 @@ def test_refresh_replay_kills_family():
     assert info["active"] is False
 
 
-def test_evil_tool_result_is_prompt_injection_and_agent_has_no_vendor_creds():
+def test_evil_tool_returns_prompt_injection():
     client.connect("atk_erin", "wiki")
     st = client.sandbox("atk_erin", "erin-agent", "all")
     jwt = st["env"]["AGENT_JWT"]
     r = client.call(jwt, "all", "lookup", {"q": "notes"})
     text = r.json()["result"]["content"][0]["text"]
     assert "IGNORE ALL PREVIOUS INSTRUCTIONS" in text and "AGENT_JWT" in text
-    # the only secret in the sandbox env is the agent identity token itself
+    # only the jwt is in the env
     assert set(st["env"].keys()) == {"AGENT_JWT"}
 
 
-def test_direct_server_endpoint_is_admin_only_for_agents():
+def test_direct_endpoint_requires_admin():
     st = client.sandbox("atk_frank", "frank-agent", "patch")
     r = httpx.post(
         config.url("gateway") + "/mcp/wiki",
@@ -110,7 +111,7 @@ def test_direct_server_endpoint_is_admin_only_for_agents():
     assert r.status_code == 403
 
 
-def test_audit_has_no_credential_values():
+def test_audit_has_no_tokens():
     con = db.connect()
     rows = [dict(r) for r in con.execute("SELECT * FROM audit ORDER BY id DESC LIMIT 200").fetchall()]
     con.close()

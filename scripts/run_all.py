@@ -1,4 +1,4 @@
-"""Start every lab service in one process for local play. Ctrl-C stops all."""
+"""start all the services in one process for local poking. ctrl-c stops them."""
 import pathlib
 import sys
 import threading
@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import uvicorn  # noqa: E402
 
-from lab import broker, config, db, gateway, idp, mcp_servers, vendor  # noqa: E402
+from agentgate import broker, config, db, gateway, idp, mcp_servers, vendor  # noqa: E402
 
 
 def main():

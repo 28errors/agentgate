@@ -1,4 +1,4 @@
-"""MCP Gateway: profile-scoped tools/list and tools/call, credential injection, caps, content controls, audit."""
+"""mcp gateway: profiles, token injection, caps and audit."""
 import json
 import re
 import time
@@ -10,7 +10,7 @@ from fastapi import Body, FastAPI, Header, HTTPException
 
 from . import auth, config, db
 
-app = FastAPI(title="lab gateway")
+app = FastAPI(title="gateway")
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 SSN_RE = re.compile(r"\b\d{3}-\d{2}-\d{4}\b")
 _SVC = {"token": None}
@@ -75,7 +75,7 @@ def _catalog(server_row):
 
 
 def _apply_controls(result):
-    """content policy then size caps. returns (result_or_None, tag)."""
+    """clean up text content, then check the size caps."""
     if not isinstance(result, dict):
         return result, None
     content = result.get("content")
@@ -112,7 +112,7 @@ def _call(server_name, profile, payload, claims, raw_agent_jwt):
     agent_id = claims["sub"]
     req_id = uuid.uuid4().hex[:8]
 
-    # ask the broker for the upstream token through the gateway-only endpoint
+    # get a token from the broker for this call
     r = httpx.post(
         config.url("broker") + "/internal/token",
         headers={"Authorization": "Bearer " + _service_token()},
@@ -134,7 +134,7 @@ def _call(server_name, profile, payload, claims, raw_agent_jwt):
         "method": "tools/call",
         "params": {"name": tool, "arguments": args},
     }
-    # inject only the broker token. any Authorization the agent sent is ignored.
+    # auth comes from the broker, never from the caller
     up = httpx.post(srv["url"], json=upstream, headers={"Authorization": "Bearer " + token}, timeout=40)
     bytes_in = len(json.dumps(payload).encode())
     bytes_out = len(up.content)
@@ -166,7 +166,7 @@ def profile_rpc(profile: str, payload: dict = Body(...), authorization: str | No
             {
                 "protocolVersion": "2025-06-18",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "lab-gateway", "version": "0.1"},
+                "serverInfo": {"name": "agentgate", "version": "0.1"},
             },
         )
     if method == "tools/list":
@@ -191,9 +191,9 @@ def profile_rpc(profile: str, payload: dict = Body(...), authorization: str | No
 
 @app.post("/mcp/{server}")
 def direct_rpc(server: str, payload: dict = Body(...), authorization: str | None = Header(default=None), x_admin_token: str | None = Header(default=None)):
-    """Admin-only direct backend endpoint for debugging. agents use /mcp/profile/<name>."""
+    """direct server endpoints are for debugging. agents go through /mcp/profile/<name>."""
     if (x_admin_token or "") != config.ADMIN_TOKEN:
-        raise HTTPException(403, "direct server endpoints are admin only in this lab")
+        raise HTTPException(403, "direct server endpoints are admin only")
     claims, raw = _agent(authorization)
     method = payload.get("method")
     rid = payload.get("id")

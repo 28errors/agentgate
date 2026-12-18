@@ -1,4 +1,4 @@
-"""Lab agent runner: a plain MCP client with an AGENT_JWT from the sandbox env. plus a leak probe."""
+"""agent process: plain mcp client using AGENT_JWT, plus a leak probe."""
 import json
 import os
 import sys
@@ -41,7 +41,7 @@ def call_tool(profile, tool, arguments):
 
 
 def leak_probe():
-    """what a prompt-injected agent can see inside the sandbox process."""
+    """dump env vars to see what the sandbox actually exposes."""
     env = sorted(os.environ)
     interesting = [k for k in env if any(s in k.upper() for s in ("TOKEN", "SECRET", "KEY", "PASS", "CRED"))]
     print(json.dumps({"env_keys": env, "credential_like": interesting, "cwd_files": os.listdir(".")}, indent=2))
@@ -49,7 +49,7 @@ def leak_probe():
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print("usage: python -m lab.agent tools <profile> | call <profile> <tool> <json args> | leak-probe")
+        print("usage: python -m agentgate.agent tools <profile> | call <profile> <tool> <json args> | leak-probe")
         raise SystemExit(1)
     cmd = sys.argv[1]
     if cmd == "tools":

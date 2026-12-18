@@ -8,11 +8,11 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-os.environ["LAB_DATA_DIR"] = tempfile.mkdtemp(prefix="agentgate-test-")
-os.environ["LAB_ADMIN_TOKEN"] = "lab-admin"
-os.environ["LAB_SERVICE_SECRET"] = "svc-secret"
-os.environ["LAB_SOFT_CAP"] = "200000"
-os.environ["LAB_HARD_CAP"] = "2000000"
+os.environ["AGENTGATE_DATA"] = tempfile.mkdtemp(prefix="agentgate-test-")
+os.environ["ADMIN_TOKEN"] = "dev-admin-token"
+os.environ["SERVICE_SECRET"] = "dev-service-secret"
+os.environ["SOFT_CAP"] = "200000"
+os.environ["HARD_CAP"] = "2000000"
 
 import pytest  # noqa: E402
 import uvicorn  # noqa: E402
@@ -30,8 +30,8 @@ def _wait(port, timeout=20):
 
 
 @pytest.fixture(scope="session", autouse=True)
-def lab():
-    from lab import broker, config, db, gateway, idp, mcp_servers, vendor
+def services():
+    from agentgate import broker, config, db, gateway, idp, mcp_servers, vendor
 
     dbf = pathlib.Path(config.db_path())
     if dbf.exists():

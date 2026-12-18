@@ -1,4 +1,4 @@
-"""Credential broker: OAuth seed, agent token exchange, gateway internal tokens, revoke/offboard."""
+"""credential broker: oauth connect, agent token exchange, gateway tokens, revoke."""
 import base64
 import hashlib
 import secrets
@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 
 from . import auth, config, crypto, db
 
-app = FastAPI(title="lab broker")
+app = FastAPI(title="broker")
 
 
 def _vendor_post(path, payload):
@@ -39,7 +39,7 @@ def _save_connection(human, service, tok, now):
 
 
 def get_token(human, service, agent_jti, scope, agent_id="", profile="", tool=""):
-    """Return (token, ttl, cached_flag) or (None, None, status) for needs_connection."""
+    """returns (token, ttl, state). state is needs_connection when there is no connection."""
     con = db.connect()
     now = time.time()
     row = con.execute("SELECT * FROM connections WHERE human_id=? AND service=?", (human, service)).fetchone()
@@ -94,7 +94,7 @@ def _agent_from_header(authorization):
 
 @app.get("/connect/{service}")
 def connect(service: str, human: str = Query(...)):
-    """OAuth seed step: browser opens this, broker redirects to vendor with PKCE state."""
+    """kicks off the oauth flow. browser hits this, we bounce to the vendor."""
     if service not in config.SERVICES:
         raise HTTPException(404, "unknown service")
     verifier = secrets.token_urlsafe(48)
@@ -151,12 +151,7 @@ def callback(code: str = Query(""), state: str = Query("")):
 
 @app.post("/token/exchange")
 def token_exchange(payload: dict = Body(...), authorization: str | None = Header(default=None)):
-    """Agent calls this directly with its identity token and a service name.
-
-    Mirrors the paper: validate agent identity, check (human, service) in vault, return connect URL
-    if missing, else a short-lived scoped access token. NOTE: not gated by the agent's profile or by
-    the service's injection/brokering mode. That is deliberate for the lab, see docs/FINDINGS.md.
-    """
+    """agent asks directly with its own jwt and a service name."""
     claims = _agent_from_header(authorization)
     human = claims["act"]["sub"]
     service = payload.get("service", "")
@@ -173,7 +168,7 @@ def token_exchange(payload: dict = Body(...), authorization: str | None = Header
 
 @app.post("/internal/token")
 def internal_token(payload: dict = Body(...), authorization: str | None = Header(default=None)):
-    """Gateway-only: mints a narrow per-request token. gateway service JWT + agent JWT context."""
+    """gateway only. mints a short token for one tool call."""
     svc = auth.bearer(authorization or "")
     try:
         auth.verify_service(svc or "", "gateway")
@@ -194,7 +189,7 @@ def internal_token(payload: dict = Body(...), authorization: str | None = Header
     db.audit(human, claims["sub"], "", "", "internal.token", service, state if state == "needs_connection" else "allowed", 200, 0, 0, (time.time() - t0) * 1000, uuid.uuid4().hex[:8])
     if tok is None:
         return JSONResponse({"status": "needs_connection", "connect_url": _needs_connection_url(human, service)}, status_code=409)
-    # narrow per-request token in the paper has ~15 minute lifetime. lab: vendor token is already short-lived (600 s).
+    # vendor tokens last 10 minutes here, short enough for a per-call token
     return {"access_token": tok, "expires_in": max(1, int(ttl)), "scope": scope, "service": service, "tool": tool}
 
 

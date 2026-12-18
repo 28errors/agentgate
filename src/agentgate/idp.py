@@ -1,4 +1,4 @@
-"""Mock identity service: human session tokens, RC 8693-style agent token exchange, sandbox bootstrap."""
+"""mock identity service: session tokens, agent token exchange, sandbox bootstrap."""
 import time
 import uuid
 
@@ -8,7 +8,7 @@ from fastapi import FastAPI, Header, HTTPException, Request
 
 from . import auth, config, db
 
-app = FastAPI(title="lab idp")
+app = FastAPI(title="idp")
 
 
 def _register_agent(agent_id, name=""):
@@ -48,7 +48,7 @@ async def session(request: Request):
 
 @app.post("/token")
 async def exchange(request: Request):
-    """RFC 8693 style token exchange: human subject token + actor -> agent JWT."""
+    """token exchange: human session token plus actor makes an agent jwt."""
     data = await request.json()
     if data.get("grant_type") != "urn:ietf:params:oauth:grant-type:token-exchange":
         raise HTTPException(400, "unsupported grant_type")
@@ -72,7 +72,7 @@ async def exchange(request: Request):
 
 @app.post("/sandbox/start")
 async def sandbox_start(request: Request):
-    """Sandbox bootstrap injects the agent JWT into the agent's environment (lab version)."""
+    """starts an agent and returns the env with just the agent jwt."""
     data = await request.json()
     human = data.get("human_id", "")
     agent_id = data.get("agent_id") or _new_agent_id()
@@ -80,7 +80,7 @@ async def sandbox_start(request: Request):
         raise HTTPException(400, "human_id required")
     _register_agent(agent_id, data.get("agent_name", ""))
     tok = auth.issue_agent_jwt(agent_id, human)
-    # only the identity token goes in. no vendor credentials.
+    # only the jwt goes in the env
     return {
         "env": {"AGENT_JWT": tok},
         "agent_id": agent_id,
@@ -91,7 +91,7 @@ async def sandbox_start(request: Request):
 
 @app.post("/exchange/github-session")
 async def exchange_github(request: Request):
-    """Coder-style path: developer's GitHub session token -> agent JWT."""
+    """github session token in, agent jwt out."""
     data = await request.json()
     tok = data.get("github_session_token", "")
     r = httpx.get(config.url("vendor") + "/gh/session", params={"token": tok}, timeout=10)

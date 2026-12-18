@@ -1,4 +1,4 @@
-"""AES-256-GCM at rest for vault rows and the broker token cache."""
+"""aes-256-gcm helpers for stored tokens."""
 import base64
 import os
 
